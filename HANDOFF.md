@@ -34,9 +34,9 @@ Generated from the task board (section 8). Do not edit by hand; run `python tool
 | x2 | Data Privacy Act review, BitLocker, offsite backup | To do |
 | u1 | UI revamp: theme and main window | Done |
 | u2 | UI revamp: filing queue and Add/Edit dialog | Done |
-| u3 | UI revamp: browser view matches desktop | To do |
+| u3 | UI revamp: browser view matches desktop | Done |
 
-14 of 18 tasks done.
+15 of 18 tasks done.
 <!-- STATUS:END -->
 
 Phases 2 and 3 were verified on Windows by the user on 2026-11-10 (app start, open file, show in folder, PDF preview, DPI/layout, Recycle Bin, backup, Settings). Phase 4 (bulk import, Scanner inbox, OCR text search) is built and confirmed working on Windows.
@@ -107,6 +107,7 @@ Conventions that matter:
 - Autosuggest popups are `Listbox.place()`d on the toplevel (not separate windows) so they work inside modal dialogs.
 - **All styling lives in `ui/theme.py`** (colours, fonts, named ttk styles such as `Accent.TButton`, `Nav.TButton`, `Chip.TButton`, `Surface.TFrame`). Windows use style names, never hard-coded colours. `app.py` calls `theme.apply(root)`; `MainWindow` applies it itself if the caller did not (tests).
 - **The Add/Edit form is `DocumentForm` (a mixin in `ui/add_dialog.py`)**, used by `DocumentDialog` (modal window) and `DocumentPanel` (embedded in the Scanner inbox). Change form rules once, in the mixin; each host only supplies `_regrab()` and `_finish(result)`.
+- **The browser view's CSS reads its colours from `ui/theme.py`** (`webserver.STYLE`). Change a colour there and both the desktop and the browser follow. Keep the browser view script-free: its CSP blocks JavaScript.
 - GUI smoke tests on Windows take screenshots with `PrintWindow` (app window only). Never use a full-screen grab: it captures whatever else is open.
 - Windows-hostile characters in names are sanitized in `storage.sanitize_filename`.
 - A background thread that writes to the database creates its own `Archive(data_dir)` and closes it at the end (see `ui/ocr_dialog.py`). It never shares the UI's connection.
@@ -147,7 +148,7 @@ Exactly one task should be `next`. Add new tasks as `todo` lines; never renumber
 - [todo] x2 | Data Privacy Act review, BitLocker, offsite backup | | Non-code checklist for the office (RA 10173).
 - [done] u1 | UI revamp: theme and main window | ui/theme.py, ui/main_window.py, app.py, ui/preview.py | Done 2026-12-15. All test_*.py and both dev/ smoke tests pass on Windows. Not yet tried by the user on the office PC.
 - [done] u2 | UI revamp: filing queue and Add/Edit dialog | ui/pending_window.py, ui/add_dialog.py, ui/theme.py | Done 2026-12-15. Inbox is a queue (list left, preview + form right, Save and next with Keep type, Skip, discard guard, empty state). Form in sections, hints on focus, date/year/number checked inline, Today button. New dev/gui_smoke_inbox.py passes, plus all tests. Not yet tried by the user with the real scanner.
-- [todo] u3 | UI revamp: browser view matches desktop | webserver.py | Move the theme.py colours, type scale and chip style into the Flask template.
+- [done] u3 | UI revamp: browser view matches desktop | webserver.py | Done 2026-12-15. CSS built from ui/theme.py constants; sidebar (types with colour dots, tags as tick boxes), search card, removable chips, table card, document page with large preview (/thumb/<id>?size=l, fixed 480 px) and View/Download. No scripts (CSP unchanged). Sidebar moves under results below 700 px. test_phase5/6 pass; pages checked in headless Edge with sample data. Not yet opened from another office PC.
 
 Open since 2026-11-10 (the user postponed it): collect the remaining ~14 document types (format `Type: detail (data type), ...`) and ask what "Source" holds for Resolutions and Executive Orders. It does not block 4d, 5 or 6.
 

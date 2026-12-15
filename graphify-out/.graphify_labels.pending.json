@@ -9,7 +9,7 @@
   "7": "Office Document Archive System: Project Plan",
   "8": "DocumentForm",
   "9": "TagInput",
-  "10": "gui_smoke_phase3.py",
+  "10": "gui_smoke_phase2.py",
   "11": "key",
   "12": "Office Document Archive",
   "13": ".add_document",
@@ -40,5 +40,6 @@
   "38": "DocumentDialog",
   "39": "WebDialog",
   "40": "BackupDialog",
-  "41": "RecycleBin"
+  "41": "RecycleBin",
+  "42": "db.py"
 }

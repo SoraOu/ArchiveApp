@@ -1,17 +1,17 @@
 # Graph Report - ArchiveApp  (2026-12-15)
 
 ## Corpus Check
-- 56 files · ~49,107 words
+- 56 files · ~49,767 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 18 file(s) not represented in the graph (top: .bak4c 5, .bak5 3, .bat 2)
 
 ## Summary
-- 969 nodes · 2400 edges · 42 communities (27 shown, 15 thin omitted)
+- 969 nodes · 2405 edges · 43 communities (28 shown, 15 thin omitted)
 - Extraction: 84% EXTRACTED · 16% INFERRED · 0% AMBIGUOUS · INFERRED: 379 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `15132796`
+- Built from commit: `9e30b7db`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,7 +26,7 @@
 - Office Document Archive System: Project Plan
 - DocumentForm
 - TagInput
-- gui_smoke_phase3.py
+- gui_smoke_phase2.py
 - key
 - Office Document Archive
 - .add_document
@@ -56,6 +56,7 @@
 - WebDialog
 - BackupDialog
 - RecycleBin
+- db.py
 
 ## God Nodes (most connected - your core abstractions)
 1. `Archive` - 108 edges
@@ -84,7 +85,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (42 total, 15 thin omitted)
+## Communities (43 total, 15 thin omitted)
 
 ### Community 0 - "Archive"
 Cohesion: 0.10
@@ -114,9 +115,9 @@ Nodes (24): 10. Security and Compliance, 11. Backup and Continuity, 12. Office R
 Cohesion: 0.13
 Nodes (3): ImportDialog, FlowFrame, TagInput
 
-### Community 10 - "gui_smoke_phase3.py"
-Cohesion: 0.15
-Nodes (7): _grab_app(), shot(), drive_builder(), drive_new_type(), _grab_app(), mkpdf(), shot()
+### Community 10 - "gui_smoke_phase2.py"
+Cohesion: 0.36
+Nodes (5): drive_builder(), drive_new_type(), _grab_app(), mkpdf(), shot()
 
 ### Community 11 - "key"
 Cohesion: 0.17
@@ -135,11 +136,11 @@ Cohesion: 0.16
 Nodes (23): ask(), build_bundle(), check_file(), copy_to_clipboard(), edit_error_text(), interactive(), interactive_milestone(), main() (+15 more)
 
 ### Community 15 - "services.py"
-Cohesion: 0.16
-Nodes (5): _csv_safe(), format_value(), suggest_from_list(), open_with_default_app(), _text_box()
+Cohesion: 0.11
+Nodes (7): _grab_app(), shot(), _csv_safe(), format_value(), suggest_from_list(), open_with_default_app(), _text_box()
 
 ### Community 16 - "sys"
-Cohesion: 0.14
+Cohesion: 0.12
 Nodes (7): apply(), main(), main(), prepare(), load(), patch(), main()
 
 ### Community 17 - "test_phase4d.py"
@@ -151,11 +152,11 @@ Cohesion: 0.13
 Nodes (3): _grab_app(), shot(), start_backup()
 
 ### Community 20 - "test_phase4b.py"
-Cohesion: 0.12
-Nodes (10): backup_root(), BackupError, check_destination(), list_snapshots(), restore_backup(), run_backup(), connect(), migrate() (+2 more)
+Cohesion: 0.19
+Nodes (7): backup_root(), BackupError, check_destination(), list_snapshots(), restore_backup(), run_backup(), main()
 
 ### Community 21 - "main"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (5): main(), app_dir(), default_data_dir(), apply(), _family()
 
 ### Community 22 - "Continuing the Archive project in a free Claude chat"
@@ -172,7 +173,7 @@ Nodes (8): ArchiveError, put(), raises(), t_import_basic(), t_import_duplicates(
 
 ### Community 29 - "test_phase5.py"
 Cohesion: 0.05
-Nodes (34): client(), free_port(), mkfile(), mkpng(), raises(), setup_docs(), t_autostart(), t_lan_addresses() (+26 more)
+Nodes (35): client(), free_port(), mkfile(), mkpng(), raises(), setup_docs(), t_autostart(), t_lan_addresses() (+27 more)
 
 ### Community 30 - "_rank"
 Cohesion: 0.14
@@ -187,12 +188,16 @@ Cohesion: 0.17
 Nodes (7): extract_text(), find_tesseract(), make_engine(), engine(), OcrUnavailable, _pymupdf(), t_extract_text()
 
 ### Community 33 - "type_dialogs.py"
-Cohesion: 0.21
+Cohesion: 0.18
 Nodes (4): ask_new_type(), _center(), _make_modal(), NewTypeDialog
 
 ### Community 38 - "DocumentDialog"
 Cohesion: 0.24
 Nodes (4): 10. The code graph (graphify), 5. Architecture and conventions, sanitize_filename(), DocumentDialog
+
+### Community 42 - "db.py"
+Cohesion: 0.28
+Nodes (3): connect(), migrate(), schema_version()
 
 ## Knowledge Gaps
 - **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
@@ -200,13 +205,13 @@ Nodes (4): 10. The code graph (graphify), 5. Architecture and conventions, sanit
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Archive` connect `Archive` to `.add_document`, `DocumentDialog`, `test_phase4b.py`, `key`, `.add_document`, `services.py`, `test_phase4d.py`, `main_window.py`, `test_phase4b.py`, `main`, `OcrDialog`, `ArchiveError`, `test_phase5.py`, `_rank`, `test_phase3.py`?**
-  _High betweenness centrality (0.197) - this node is a cross-community bridge._
+- **Why does `Archive` connect `Archive` to `.add_document`, `DocumentDialog`, `test_phase4b.py`, `db.py`, `key`, `.add_document`, `services.py`, `test_phase4d.py`, `main_window.py`, `main`, `OcrDialog`, `ArchiveError`, `test_phase5.py`, `_rank`, `test_phase3.py`?**
+  _High betweenness centrality (0.196) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `Archive` (e.g. with `10. The code graph (graphify)` and `5. Architecture and conventions`) actually correct?**
   _`Archive` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Archive` be split into smaller, more focused modules?**
   _Cohesion score 0.09716599190283401 - nodes in this community are weakly interconnected._
-- **Why does `MainWindow` connect `MainWindow` to `TypeManager`, `selftest.py`, `DocumentDialog`, `WebDialog`, `RecycleBin`, `gui_smoke_phase3.py`, `main_window.py`, `PendingWindow`, `test_phase4b.py`, `main`?**
+- **Why does `MainWindow` connect `MainWindow` to `TypeManager`, `selftest.py`, `DocumentDialog`, `WebDialog`, `RecycleBin`, `gui_smoke_phase2.py`, `db.py`, `main_window.py`, `PendingWindow`, `main`?**
   _High betweenness centrality (0.127) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `MainWindow` (e.g. with `10. The code graph (graphify)` and `5. Architecture and conventions`) actually correct?**
   _`MainWindow` has 3 INFERRED edges - model-reasoned connections that need verification._

@@ -1,8 +1,8 @@
 {
   "app.py": {
-    "mtime": 1794555194.594799,
-    "seen": 1794555394.0816724,
-    "ast_hash": "92f417413bb64a687a29551841b477d2",
+    "mtime": 1797322101.252247,
+    "seen": 1797322820.4096415,
+    "ast_hash": "674dcdfbbc9a0b5c66150d29fd11a416",
     "semantic_hash": ""
   },
   "backup.py": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "ui/main_window.py": {
-    "mtime": 1794555194.594799,
-    "seen": 1794555394.0818415,
-    "ast_hash": "24df850282ac3755fda36757775ccaa3",
+    "mtime": 1797322748.5076165,
+    "seen": 1797322820.409726,
+    "ast_hash": "f60cd8f9cb76458d8eda7ef7c2dc1d0f",
     "semantic_hash": ""
   },
   "ui/maintenance.py": {
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "ui/preview.py": {
-    "mtime": 1793941779.0,
-    "seen": 1793942132.3023584,
-    "ast_hash": "3287e0f4d32ca2b1dba98b5ce7c61521",
+    "mtime": 1797322101.2532463,
+    "seen": 1797322820.4097342,
+    "ast_hash": "6f2cf2f4191bfd396ae682c8595d61b4",
     "semantic_hash": ""
   },
   "ui/recycle_bin.py": {
@@ -138,15 +138,15 @@
     "semantic_hash": ""
   },
   "dev/gui_smoke_phase2.py": {
-    "mtime": 1793941854.0,
-    "seen": 1793942132.302329,
-    "ast_hash": "d74d17277094d65f510c323e732b2fbf",
+    "mtime": 1797322542.1843064,
+    "seen": 1797322820.4096756,
+    "ast_hash": "493e79e2974583a3dbc1502f1276a4f2",
     "semantic_hash": ""
   },
   "dev/gui_smoke_phase3.py": {
-    "mtime": 1793941854.0,
-    "seen": 1793942132.302332,
-    "ast_hash": "90528570848a8b85bab3139f396d3633",
+    "mtime": 1797322551.3703685,
+    "seen": 1797322820.409678,
+    "ast_hash": "aa35d21d35c46a0df27ef05de1fd8d18",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "HANDOFF.md": {
-    "mtime": 1794555384.4784853,
-    "seen": 1794555394.0819397,
-    "ast_hash": "b500b3e653cbd658eb7cfef620c14be7",
+    "mtime": 1797322810.5451615,
+    "seen": 1797322820.409764,
+    "ast_hash": "3b5f7eb797e7be5354f32127d1e8306d",
     "semantic_hash": ""
   },
   "dev/README.md": {
@@ -303,6 +303,36 @@
     "mtime": 1794555127.679945,
     "seen": 1794555394.0819175,
     "ast_hash": "045b4a25406f51da2dd3bdddf2e05561",
+    "semantic_hash": ""
+  },
+  "build.py": {
+    "mtime": 1794559259.3084953,
+    "seen": 1797322820.4096704,
+    "ast_hash": "c6a33db0fd89a57fbe65349f890bd0fa",
+    "semantic_hash": ""
+  },
+  "selftest.py": {
+    "mtime": 1794559263.0824018,
+    "seen": 1797322820.4096868,
+    "ast_hash": "5b82a47cd6454e4943039e05a373e3dd",
+    "semantic_hash": ""
+  },
+  "test_phase6.py": {
+    "mtime": 1794559276.641415,
+    "seen": 1797322820.4097087,
+    "ast_hash": "e4fe1234af956eb17db28b69a7b12b87",
+    "semantic_hash": ""
+  },
+  "ui/theme.py": {
+    "mtime": 1797322350.3701997,
+    "seen": 1797322820.409742,
+    "ast_hash": "49a84f348349e104d26fb749c87d3279",
+    "semantic_hash": ""
+  },
+  "winstartup.py": {
+    "mtime": 1794559270.1136568,
+    "seen": 1797322820.409756,
+    "ast_hash": "e24e88eecea87349defcfb7d00d95925",
     "semantic_hash": ""
   }
 }

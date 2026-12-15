@@ -28,7 +28,8 @@ def main():
 
     root = tk.Tk()
     try:
-        ttk.Style(root).theme_use("vista" if sys.platform.startswith("win") else "clam")
+        from ui import theme
+        theme.apply(root)                      # colours, fonts and styles for every window (ui/theme.py)
     except tk.TclError:
         pass
 

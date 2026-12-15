@@ -7,15 +7,38 @@ HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
 import tkinter as tk
 from tkinter import ttk, messagebox
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 import services
 from ui.main_window import MainWindow
 from ui import tag_manager, type_manager, maintenance, settings_window, activity_log
 
 SH = Path(tempfile.mkdtemp(prefix="shots_")); tmp = Path(tempfile.mkdtemp()); print("screenshots in", SH)
+def _grab_app():
+    """Windows: render only this app's newest window with PrintWindow. Unlike a screen grab, this never
+    captures other programs, even when they cover the test window."""
+    import ctypes
+    from ctypes import wintypes
+    wins = [root] + [w for w in root.winfo_children() if isinstance(w, tk.Toplevel) and w.winfo_ismapped()]
+    w = wins[-1]
+    w.update_idletasks()
+    u32, g32 = ctypes.windll.user32, ctypes.windll.gdi32
+    hwnd = int(w.wm_frame(), 16)
+    r = wintypes.RECT()
+    u32.GetWindowRect(hwnd, ctypes.byref(r))
+    width, height = r.right - r.left, r.bottom - r.top
+    hdc = u32.GetWindowDC(hwnd)
+    mdc = g32.CreateCompatibleDC(hdc)
+    bmp = g32.CreateCompatibleBitmap(hdc, width, height)
+    g32.SelectObject(mdc, bmp)
+    u32.PrintWindow(hwnd, mdc, 2)                      # 2 = PW_RENDERFULLCONTENT
+    buf = ctypes.create_string_buffer(width * height * 4)
+    bi = (ctypes.c_uint32 * 10)(40, width, (-height) & 0xFFFFFFFF, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
+    g32.GetDIBits(mdc, bmp, 0, height, buf, bi, 0)
+    g32.DeleteObject(bmp); g32.DeleteDC(mdc); u32.ReleaseDC(hwnd, hdc)
+    return Image.frombuffer("RGB", (width, height), buf, "raw", "BGRX", 0, 1)
 def shot(name):
     root.update_idletasks(); root.update(); time.sleep(0.2); root.update()
-    ImageGrab.grab(xdisplay=os.environ["DISPLAY"]).save(SH / f"{name}.png")
+    (ImageGrab.grab(xdisplay=os.environ["DISPLAY"]) if "DISPLAY" in os.environ else _grab_app()).save(SH / f"{name}.png")
 def ok(cond, msg): print(("PASS " if cond else "FAIL ") + msg)
 def pump(until, timeout=20):
     t = time.time()
@@ -90,9 +113,10 @@ import ui.main_window as mwmod
 real_start = mwmod.start_backup
 started = []
 mwmod.start_backup = lambda *a, **k: started.append(1)
-calls.clear(); mw._startup_checks()
-ok(calls and calls[0][0] == "askyesno" and "No backup" in calls[0][1][1] and started, "startup reminder asked and backup started on Yes")
-calls.clear(); started.clear(); mw._startup_checks(); ok(not calls and not started, "reminder not repeated the same day")
+calls.clear(); mw._startup_checks(); root.update()
+ok(mw.banner.winfo_ismapped() and "No backup" in mw.banner_var.get() and not calls and not started, "startup reminder shown as a banner, no pop-up")
+mw._banner_backup(); root.update(); ok(started and not mw.banner.winfo_ismapped(), "banner Back up now starts the backup and hides the banner")
+calls.clear(); started.clear(); mw._startup_checks(); root.update(); ok(not calls and not started and not mw.banner.winfo_ismapped(), "reminder not repeated the same day")
 mwmod.start_backup = real_start
 
 # ---------------- Backup dialog (real thread)

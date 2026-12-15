@@ -32,8 +32,11 @@ Generated from the task board (section 8). Do not edit by hand; run `python tool
 | 6 | Phase 6: roles, confidential filtering, final build | Next |
 | x1 | Type setup export/import with preview | To do |
 | x2 | Data Privacy Act review, BitLocker, offsite backup | To do |
+| u1 | UI revamp: theme and main window | Done |
+| u2 | UI revamp: filing queue and Add/Edit dialog | To do |
+| u3 | UI revamp: browser view matches desktop | To do |
 
-12 of 15 tasks done.
+13 of 18 tasks done.
 <!-- STATUS:END -->
 
 Phases 2 and 3 were verified on Windows by the user on 2026-11-10 (app start, open file, show in folder, PDF preview, DPI/layout, Recycle Bin, backup, Settings). Phase 4 (bulk import, Scanner inbox, OCR text search) is built and confirmed working on Windows.
@@ -70,6 +73,7 @@ First thing to do next chat: ask what to build next (4d thumbnails/export is low
 10. **Backups are incremental folder copies** (DB snapshots via SQLite backup API + mirrored `archive\`), restored with `restore.py` into a new empty folder.
 11. **Scope kept small on purpose** (see section 1). Resist adding workflow features.
 12. **OCR text search (4c).** Text from scans lives in its own table `file_ocr` (one row per file; status done/empty/failed; text stored casefolded), not in `documents.search_text`, so search text stays small and backups include it. `search()` matches each query word against `search_text` OR the OCR text, so Phase 6 confidential filtering (`include_confidential=False`) also hides OCR matches; never expose `file_ocr.text` any other way. PDF pages that already have a text layer (25+ characters) are read directly; only picture-only pages go to Tesseract. Scans are read on demand from Tools > Index scans (OCR), not automatically. Failed files are retried only when the user ticks the box. Default language `eng`; settings `tesseract_path` and `ocr_lang`. Existing scans are queued automatically after the v2 upgrade because they have no `file_ocr` row.
+13. **UI revamp (u1, 2026-12-15).** Custom theme on Tk's built-in `clam` (no new package) using the browser view's navy `#1f4e79`, chosen over sv-ttk so the desktop matches the agreed mockup exactly. Main window: sidebar navigation (All documents, Scanner inbox, Needs details, Recycle Bin, document types, tags), one accent button (Add document), removable filter chips, details pane with Open / Edit / More, a summary when nothing is selected, and the backup reminder as a dismissible banner instead of a startup pop-up. Mockup: https://claude.ai/artifact/1QrqQDNcc7xMQWiQw3oDRB
 
 ## 5. Architecture and conventions
 ```
@@ -101,6 +105,8 @@ Conventions that matter:
           if m.group(1) in reserved and m.group(1) != "__init__": print(f, m.group(1))
   ```
 - Autosuggest popups are `Listbox.place()`d on the toplevel (not separate windows) so they work inside modal dialogs.
+- **All styling lives in `ui/theme.py`** (colours, fonts, named ttk styles such as `Accent.TButton`, `Nav.TButton`, `Chip.TButton`, `Surface.TFrame`). Windows use style names, never hard-coded colours. `app.py` calls `theme.apply(root)`; `MainWindow` applies it itself if the caller did not (tests).
+- GUI smoke tests on Windows take screenshots with `PrintWindow` (app window only). Never use a full-screen grab: it captures whatever else is open.
 - Windows-hostile characters in names are sanitized in `storage.sanitize_filename`.
 - A background thread that writes to the database creates its own `Archive(data_dir)` and closes it at the end (see `ui/ocr_dialog.py`). It never shares the UI's connection.
 
@@ -138,6 +144,9 @@ Exactly one task should be `next`. Add new tasks as `todo` lines; never renumber
 - [next] 6 | Phase 6: roles, confidential filtering, final build | services.py, app.py, ui/main_window.py | View-only access if wanted, hide confidential documents from browser users, final build with python -m PyInstaller (prefer --onedir), auto-start, README update.
 - [todo] x1 | Type setup export/import with preview | services.py, ui/type_manager.py, ui/common.py | Share document types between offices; the import only adds, never overwrites.
 - [todo] x2 | Data Privacy Act review, BitLocker, offsite backup | | Non-code checklist for the office (RA 10173).
+- [done] u1 | UI revamp: theme and main window | ui/theme.py, ui/main_window.py, app.py, ui/preview.py | Done 2026-12-15. All test_*.py and both dev/ smoke tests pass on Windows. Not yet tried by the user on the office PC.
+- [todo] u2 | UI revamp: filing queue and Add/Edit dialog | ui/pending_window.py, ui/add_dialog.py, ui/theme.py | Scanner inbox as a queue (big preview left, form right, Save and next / Skip); group Add/Edit fields, show hints on focus, inline validation.
+- [todo] u3 | UI revamp: browser view matches desktop | webserver.py | Move the theme.py colours, type scale and chip style into the Flask template.
 
 Open since 2026-11-10 (the user postponed it): collect the remaining ~14 document types (format `Type: detail (data type), ...`) and ask what "Source" holds for Resolutions and Executive Orders. It does not block 4d, 5 or 6.
 

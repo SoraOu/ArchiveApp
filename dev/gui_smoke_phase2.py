@@ -14,9 +14,32 @@ from ui.main_window import MainWindow
 from ui import add_dialog, type_dialogs
 
 SH = Path(tempfile.mkdtemp(prefix="shots_")); tmp = Path(tempfile.mkdtemp()); print("screenshots in", SH)
+def _grab_app():
+    """Windows: render only this app's newest window with PrintWindow. Unlike a screen grab, this never
+    captures other programs, even when they cover the test window."""
+    import ctypes
+    from ctypes import wintypes
+    wins = [root] + [w for w in root.winfo_children() if isinstance(w, tk.Toplevel) and w.winfo_ismapped()]
+    w = wins[-1]
+    w.update_idletasks()
+    u32, g32 = ctypes.windll.user32, ctypes.windll.gdi32
+    hwnd = int(w.wm_frame(), 16)
+    r = wintypes.RECT()
+    u32.GetWindowRect(hwnd, ctypes.byref(r))
+    width, height = r.right - r.left, r.bottom - r.top
+    hdc = u32.GetWindowDC(hwnd)
+    mdc = g32.CreateCompatibleDC(hdc)
+    bmp = g32.CreateCompatibleBitmap(hdc, width, height)
+    g32.SelectObject(mdc, bmp)
+    u32.PrintWindow(hwnd, mdc, 2)                      # 2 = PW_RENDERFULLCONTENT
+    buf = ctypes.create_string_buffer(width * height * 4)
+    bi = (ctypes.c_uint32 * 10)(40, width, (-height) & 0xFFFFFFFF, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
+    g32.GetDIBits(mdc, bmp, 0, height, buf, bi, 0)
+    g32.DeleteObject(bmp); g32.DeleteDC(mdc); u32.ReleaseDC(hwnd, hdc)
+    return Image.frombuffer("RGB", (width, height), buf, "raw", "BGRX", 0, 1)
 def shot(name):
     root.update_idletasks(); root.update()
-    ImageGrab.grab(xdisplay=os.environ["DISPLAY"]).save(SH / f"{name}.png")
+    (ImageGrab.grab(xdisplay=os.environ["DISPLAY"]) if "DISPLAY" in os.environ else _grab_app()).save(SH / f"{name}.png")
 
 def mkpdf(path, pages, text):
     d = fitz.open()

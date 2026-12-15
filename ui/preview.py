@@ -21,8 +21,7 @@ _IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tif", ".tiff", ".webp"}
 class Preview(ttk.Frame):
     def __init__(self, parent, width=320, height=420):
         super().__init__(parent)
-        self.canvas = tk.Canvas(self, width=width, height=height, bg="#f3f3f3",
-                                highlightthickness=1, highlightbackground="#c8c8c8")
+        self.canvas = tk.Canvas(self, width=width, height=height, bg="#eef1f4", highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
         nav = ttk.Frame(self)
         nav.pack(fill="x", pady=(4, 0))
@@ -81,7 +80,7 @@ class Preview(ttk.Frame):
         self._photo = None
         w, h = c.winfo_width(), c.winfo_height()
         c.create_text(max(w, 10) // 2, max(h, 10) // 2, text=text, justify="center",
-                      fill="#666", width=max(w - 30, 60))
+                      fill="#5b6675", width=max(w - 30, 60))
 
     def _render(self):
         self._after = None

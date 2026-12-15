@@ -66,9 +66,9 @@
     "semantic_hash": ""
   },
   "ui/add_dialog.py": {
-    "mtime": 1793941779.0,
-    "seen": 1793942132.3023505,
-    "ast_hash": "4a99bc1f90c2b961a4f08074f8173d02",
+    "mtime": 1797323247.020996,
+    "seen": 1797323309.9800289,
+    "ast_hash": "e5eaca7b5331c02fa7c796cc7678aaf9",
     "semantic_hash": ""
   },
   "ui/common.py": {
@@ -126,9 +126,9 @@
     "semantic_hash": ""
   },
   "ui/widgets.py": {
-    "mtime": 1793941779.0,
-    "seen": 1793942132.3023698,
-    "ast_hash": "65ff520ce98650745e97d755de604dec",
+    "mtime": 1797322984.6324713,
+    "seen": 1797323309.9800587,
+    "ast_hash": "030c27aaa8102e0a847314c5e9e0c225",
     "semantic_hash": ""
   },
   "README.md": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "HANDOFF.md": {
-    "mtime": 1797322810.5451615,
-    "seen": 1797322820.409764,
-    "ast_hash": "3b5f7eb797e7be5354f32127d1e8306d",
+    "mtime": 1797323305.6968017,
+    "seen": 1797323309.9800723,
+    "ast_hash": "76a718573b6f513495c84af29e0e19c9",
     "semantic_hash": ""
   },
   "dev/README.md": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "ui/pending_window.py": {
-    "mtime": 1793944747.0,
-    "seen": 1793945376.4776387,
-    "ast_hash": "2c2cfca124f4ba0ca1ea06a559da3065",
+    "mtime": 1797323247.020996,
+    "seen": 1797323309.980041,
+    "ast_hash": "88ccbee5d18f6cf9f38e8238162e6690",
     "semantic_hash": ""
   },
   "tools/handoff_tool.py": {
@@ -324,15 +324,21 @@
     "semantic_hash": ""
   },
   "ui/theme.py": {
-    "mtime": 1797322350.3701997,
-    "seen": 1797322820.409742,
-    "ast_hash": "49a84f348349e104d26fb749c87d3279",
+    "mtime": 1797323071.7031074,
+    "seen": 1797323309.980051,
+    "ast_hash": "53894a98c1521335dec335face4723ba",
     "semantic_hash": ""
   },
   "winstartup.py": {
     "mtime": 1794559270.1136568,
     "seen": 1797322820.409756,
     "ast_hash": "e24e88eecea87349defcfb7d00d95925",
+    "semantic_hash": ""
+  },
+  "dev/gui_smoke_inbox.py": {
+    "mtime": 1797323209.6881585,
+    "seen": 1797323309.9799826,
+    "ast_hash": "50d6fdd28d46fc746fd4c9b2b75e68f0",
     "semantic_hash": ""
   }
 }

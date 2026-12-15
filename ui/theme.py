@@ -171,6 +171,14 @@ def apply(root):
     style.map("TMenubutton", background=[("active", "#f1f4f8"), ("disabled", BG)])
     style.configure("TCheckbutton", background=BG, indicatorbackground=SURFACE, indicatorforeground=ACCENT)
     style.configure("Sidebar.TCheckbutton", background=SIDEBAR)
+    style.configure("Surface.TCheckbutton", background=SURFACE)
+    style.map("Surface.TCheckbutton", background=[("active", SURFACE)])
+    style.configure("FormHint.TLabel", background=SURFACE, foreground=MUTED, font=FONTS["small"])
+    style.configure("FormError.TLabel", background=SURFACE, foreground=DANGER, font=FONTS["small"])
+    style.configure("Surface.TButton", background=SURFACE)
+    style.configure("SurfaceLink.TButton", background=SURFACE, foreground=ACCENT, borderwidth=0,
+                    padding=(px(4), px(2)), lightcolor=SURFACE, darkcolor=SURFACE, bordercolor=SURFACE)
+    style.map("SurfaceLink.TButton", foreground=[("active", ACCENT_HOVER)], background=[("active", SURFACE)])
 
     # inputs
     style.configure("TEntry", fieldbackground=SURFACE, bordercolor=BORDER_STRONG, lightcolor=SURFACE,

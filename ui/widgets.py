@@ -15,8 +15,8 @@ class AutoSuggestEntry(ttk.Frame):
     """
 
     def __init__(self, parent, suggest_fn, on_select=None, on_commit=None, width=30,
-                 max_rows=8, show_button=False):
-        super().__init__(parent)
+                 max_rows=8, show_button=False, style="TFrame"):
+        super().__init__(parent, style=style)
         self.suggest_fn = suggest_fn
         self.on_select = on_select
         self.on_commit = on_commit
@@ -194,17 +194,17 @@ class FlowFrame(tk.Frame):
 class TagInput(ttk.Frame):
     """Tag chips with an autosuggest entry. suggest_fn(text, exclude=tuple) -> list of names."""
 
-    BG, EDGE = "#dbe7ff", "#9db8f0"
+    BG, EDGE = "#e8f0f9", "#b9cbe0"           # same chip colours as ui/theme.py
 
-    def __init__(self, parent, suggest_fn, width=40):
-        super().__init__(parent)
+    def __init__(self, parent, suggest_fn, width=40, style="TFrame"):
+        super().__init__(parent, style=style)
         self.tags = []
         self._chips = {}
-        self.chips = FlowFrame(self)
+        self.chips = FlowFrame(self, bg=ttk.Style(self).lookup(style, "background") or None)
         self.chips.pack(fill="x")
         self.entry = AutoSuggestEntry(
             self, lambda text: suggest_fn(text, exclude=tuple(self.tags)),
-            on_select=self.add_tag, on_commit=self.add_tag, width=width)
+            on_select=self.add_tag, on_commit=self.add_tag, width=width, style=style)
         self.entry.pack(fill="x", pady=(3, 0))
         self.entry.entry.bind("<BackSpace>", self._on_backspace, add="+")
         self.entry.entry.bind("<KeyRelease>", self._on_key_release, add="+")
@@ -238,7 +238,7 @@ class TagInput(ttk.Frame):
 
     def _make_chip(self, tag):
         chip = tk.Frame(self.chips, bg=self.BG, highlightthickness=1, highlightbackground=self.EDGE)
-        tk.Label(chip, text=tag, bg=self.BG, padx=5).pack(side="left")
+        tk.Label(chip, text=tag, bg=self.BG, fg="#173b5c", padx=6, pady=1).pack(side="left")
         x = tk.Label(chip, text="\u00d7", bg=self.BG, cursor="hand2", padx=4)
         x.pack(side="left")
         x.bind("<Button-1>", lambda ev, t=tag: self.remove_tag(t))

@@ -1,20 +1,29 @@
-"""ui/add_dialog.py - Add / Edit Document window."""
+"""ui/add_dialog.py - the Add / Edit Document form.
+
+DocumentForm holds the form and all its rules. It is used two ways:
+  DocumentDialog - a modal window (Add Document, Edit Document)
+  DocumentPanel  - embedded in another window (the Scanner inbox filing queue)
+"""
 import os
 import subprocess
 import sys
 import tkinter as tk
+from datetime import date
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 import services
-from services import ArchiveError, format_value, norm, suggest_from_list
+from services import ArchiveError, format_value, norm, suggest_from_list, validate_value
+from ui import theme
 from ui.preview import Preview
 from ui.type_dialogs import FieldBuilderDialog, ask_new_type, _center
 from ui.widgets import AutoSuggestEntry, TagInput
 
 FILE_TYPES = [("Scans and documents", "*.pdf *.jpg *.jpeg *.png *.tif *.tiff *.bmp"),
               ("All files", "*.*")]
-HINTS = {"date": "YYYY-MM-DD", "year": "4 digits", "number": "number"}
+HINTS = {"date": "YYYY-MM-DD or MM/DD/YYYY", "year": "4 digits, e.g. 2026", "number": "Numbers only"}
+CHECKED = ("date", "year", "number")
+LABEL_W = 136                                   # label column width, the same in every section          # data types checked as soon as the field is left
 
 
 def open_with_default_app(path):
@@ -27,12 +36,19 @@ def open_with_default_app(path):
         subprocess.Popen(["xdg-open", path])
 
 
-class DocumentDialog(tk.Toplevel):
-    """Add a document (files given) or edit one (doc_id given). Check .result after it closes:
-    None if cancelled, else {"doc_id", "another", "prefill"}."""
+def _text_box(parent, height):
+    """A tk.Text that looks like a themed entry (border turns navy on focus)."""
+    return tk.Text(parent, height=height, wrap="word", relief="flat", borderwidth=0, padx=8, pady=6,
+                   highlightthickness=1, highlightbackground=theme.BORDER_STRONG, highlightcolor=theme.ACCENT,
+                   bg=theme.SURFACE, font=theme.FONTS.get("base"))
 
-    def __init__(self, parent, archive, files=None, doc_id=None, prefill=None):
-        super().__init__(parent)
+
+class DocumentForm:
+    """Mixin with the whole form. The class that uses it must be a Tk widget and provide
+    _regrab() and _finish(result). Call _init_form() then _build_form(container)."""
+
+    # ------------------------------------------------------------ set-up
+    def _init_form(self, archive, files=None, doc_id=None):
         self.archive = archive
         self.doc_id = doc_id
         self.files = [Path(f) for f in (files or [])]      # add mode: files to file
@@ -46,113 +62,167 @@ class DocumentDialog(tk.Toplevel):
         self._auto_name = ""
         self._doc = None
         self._display_files = []
+        self._msgs = {}                                      # key -> (message label, hint text)
+        self._errors = {}                                    # key -> error text
 
-        self.title("Edit Document" if doc_id else "Add Document")
-        self.transient(parent.winfo_toplevel())
-        self.minsize(980, 680)
-        self._build()
-        if doc_id:
-            self._load_document()
-        elif prefill:
-            self._apply_prefill(prefill)
-        self._refresh_files()
-        self.protocol("WM_DELETE_WINDOW", self._cancel)
-        self.bind("<Escape>", lambda e: self._cancel())
-        _center(self, parent.winfo_toplevel())
-        self.wait_visibility()
-        self._regrab()
-        self.type_entry.focus_entry()
-
-    # ------------------------------------------------------------ layout
-    def _build(self):
-        root = ttk.Frame(self, padding=10)
+    def _build_form(self, container, buttons=True):
+        if not theme.FONTS:
+            theme.apply(self.winfo_toplevel())
+        root = ttk.Frame(container)
         root.pack(fill="both", expand=True)
         root.columnconfigure(1, weight=1)
         root.rowconfigure(0, weight=1)
+        self.form_root = root
 
-        left = ttk.LabelFrame(root, text="Scanned file(s)", padding=6)
-        left.grid(row=0, column=0, sticky="ns", padx=(0, 10))
-        self.preview = Preview(left, width=340, height=430)
+        # ---- left: the scan, large
+        left = ttk.Frame(root, padding=(12, 12, 12, 12))
+        left.grid(row=0, column=0, sticky="nsew")
+        self.preview = Preview(left, width=380, height=470)
         self.preview.pack(fill="both", expand=True)
-        self.file_list = tk.Listbox(left, height=4, exportselection=False)
-        self.file_list.pack(fill="x", pady=(6, 4))
+        self.file_list = tk.Listbox(left, height=3, exportselection=False)
+        self.file_list.pack(fill="x", pady=(8, 6))
         self.file_list.bind("<<ListboxSelect>>", self._on_file_select)
         self.file_list.bind("<Double-1>", self._open_selected_file)
         row = ttk.Frame(left)
         row.pack(fill="x")
         ttk.Button(row, text="Add files...", command=self._add_files).pack(side="left")
         self.remove_btn = ttk.Button(row, text="Remove", command=self._remove_file)
-        self.remove_btn.pack(side="left", padx=4)
+        self.remove_btn.pack(side="left", padx=6)
 
-        right = ttk.Frame(root)
-        right.grid(row=0, column=1, sticky="nsew")
-        right.columnconfigure(1, weight=1)
-        r = 0
-        ttk.Label(right, text="Document type").grid(row=r, column=0, sticky="w", pady=4)
+        # ---- right: the form, in three sections
+        card = ttk.Frame(root, style="Surface.TFrame", padding=(22, 16, 22, 14))
+        card.grid(row=0, column=1, sticky="nsew")
+        card.columnconfigure(1, weight=1)
+        card.columnconfigure(0, minsize=LABEL_W)
+        self.form_card = card
+        r = self._section(card, 0, "BASICS", top=0)
+
         self.type_entry = AutoSuggestEntry(
-            right, self.archive.suggest_types, on_select=lambda t: self._commit_type(),
-            on_commit=lambda t: self._commit_type(), show_button=True, max_rows=10)
+            card, self.archive.suggest_types, on_select=lambda t: self._commit_type(),
+            on_commit=lambda t: self._commit_type(), show_button=True, max_rows=10, style="Surface.TFrame")
         self.type_entry.entry.bind("<FocusOut>", lambda e: self._commit_type(), add="+")
-        self.type_entry.grid(row=r, column=1, sticky="ew", padx=(8, 0), pady=4)
-        ttk.Label(right, text="Pick an existing type or type a new one", foreground="#666").grid(
-            row=r, column=2, sticky="w", padx=8)
+        r = self._field(card, r, "Document type", self.type_entry, self.type_entry.entry,
+                        "Pick an existing type, or type a new one to create it.", key="type")
 
-        r += 1
-        ttk.Label(right, text="Name").grid(row=r, column=0, sticky="w", pady=4)
         self.name_var = tk.StringVar()
-        ttk.Entry(right, textvariable=self.name_var).grid(row=r, column=1, sticky="ew", padx=(8, 0), pady=4)
-        ttk.Label(right, text="Blank = use the file name", foreground="#666").grid(
-            row=r, column=2, sticky="w", padx=8)
+        name_entry = ttk.Entry(card, textvariable=self.name_var)
+        r = self._field(card, r, "Name", name_entry, name_entry,
+                        "Filled in from the type details. Leave blank to use the file name.", key="name")
 
-        r += 1
-        ttk.Label(right, text="Document date").grid(row=r, column=0, sticky="w", pady=4)
         self.date_var = tk.StringVar()
-        ttk.Entry(right, textvariable=self.date_var, width=18).grid(row=r, column=1, sticky="w", padx=(8, 0), pady=4)
-        ttk.Label(right, text="YYYY-MM-DD or MM/DD/YYYY", foreground="#666").grid(
-            row=r, column=2, sticky="w", padx=8)
+        drow = ttk.Frame(card, style="Surface.TFrame")
+        self.date_entry = ttk.Entry(drow, textvariable=self.date_var, width=18)
+        self.date_entry.pack(side="left")
+        ttk.Button(drow, text="Today", style="SurfaceLink.TButton", takefocus=0,
+                   command=lambda: (self.date_var.set(date.today().isoformat()), self._check("date"))
+                   ).pack(side="left", padx=(6, 0))
+        r = self._field(card, r, "Document date", drow, self.date_entry, HINTS["date"], key="date", fill=False)
+        self.date_entry.bind("<FocusOut>", lambda e: self._check("date"), add="+")
 
-        r += 1
-        self.fields_frame = ttk.LabelFrame(right, text="Details", padding=8)
-        self.fields_frame.grid(row=r, column=0, columnspan=3, sticky="ew", pady=(8, 4))
+        self.details_head = ttk.Label(card, text="DETAILS", style="SurfaceSection.TLabel")
+        self.details_head.grid(row=r, column=0, columnspan=2, sticky="w", pady=(18, 6))
+        self.fields_frame = ttk.Frame(card, style="Surface.TFrame")
+        self.fields_frame.grid(row=r + 1, column=0, columnspan=2, sticky="ew")
         self.fields_frame.columnconfigure(1, weight=1)
+        self.fields_frame.columnconfigure(0, minsize=LABEL_W)
+        self.details_head.grid_remove()
         self.fields_frame.grid_remove()
+        r += 2
 
-        r += 1
-        ttk.Label(right, text="Tags").grid(row=r, column=0, sticky="nw", pady=6)
-        self.tags = TagInput(right, self.archive.suggest_tags)
-        self.tags.grid(row=r, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=6)
-
-        r += 1
-        ttk.Label(right, text="Notes").grid(row=r, column=0, sticky="nw", pady=4)
-        self.notes = tk.Text(right, height=4, wrap="word", relief="solid", borderwidth=1)
-        self.notes.grid(row=r, column=1, columnspan=2, sticky="ew", padx=(8, 0), pady=4)
-
-        r += 1
+        r = self._section(card, r, "TAGS AND NOTES")
+        self.tags = TagInput(card, self.archive.suggest_tags, style="Surface.TFrame")
+        r = self._field(card, r, "Tags", self.tags, self.tags.entry.entry,
+                        "Type a tag and press Enter or a comma. Pick a suggestion with the arrow keys.",
+                        key="tags", sticky="nw")
+        self.notes = _text_box(card, 4)
+        r = self._field(card, r, "Notes", self.notes, self.notes, "", key="notes", sticky="nw")
         self.conf_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(right, text="Confidential (hidden from browser users later)",
-                        variable=self.conf_var).grid(row=r, column=1, columnspan=2, sticky="w", padx=(8, 0), pady=4)
+        ttk.Checkbutton(card, text="Confidential: hide from people using the browser view",
+                        variable=self.conf_var, style="Surface.TCheckbutton").grid(
+            row=r, column=1, sticky="w", pady=(4, 0))
+        r += 1
+        card.rowconfigure(r, weight=1)
+        self.footer = ttk.Frame(card, style="Surface.TFrame")
+        self.footer.grid(row=r + 1, column=0, columnspan=2, sticky="ew", pady=(14, 0))
+        if buttons:
+            ttk.Button(self.footer, text="Cancel", command=self._cancel).pack(side="right")
+            ttk.Button(self.footer, text="Save", style="Accent.TButton",
+                       command=lambda: self._save(False)).pack(side="right", padx=8)
+            if not self.doc_id:
+                ttk.Button(self.footer, text="Save and add another",
+                           command=lambda: self._save(True)).pack(side="right")
 
-        right.rowconfigure(r + 1, weight=1)
-        bottom = ttk.Frame(right)
-        bottom.grid(row=r + 2, column=0, columnspan=3, sticky="e", pady=(10, 0))
-        ttk.Button(bottom, text="Cancel", command=self._cancel).pack(side="right")
-        ttk.Button(bottom, text="Save", command=lambda: self._save(False)).pack(side="right", padx=6)
-        if not self.doc_id:
-            ttk.Button(bottom, text="Save and add another",
-                       command=lambda: self._save(True)).pack(side="right")
+    def _section(self, parent, row, text, top=18):
+        ttk.Label(parent, text=text, style="SurfaceSection.TLabel").grid(
+            row=row, column=0, columnspan=2, sticky="w", pady=(top, 6))
+        return row + 1
+
+    def _field(self, parent, row, label, widget, focus_widget, hint, key, sticky="w", fill=True):
+        """Label + widget on one row, a hint/error line under it. Returns the next free row."""
+        ttk.Label(parent, text=label, style="Surface.TLabel").grid(
+            row=row, column=0, sticky=sticky, padx=(0, 14), pady=(4, 0))
+        widget.grid(row=row, column=1, sticky="ew" if fill else "w", pady=(4, 0))
+        msg = ttk.Label(parent, text="", style="FormHint.TLabel", wraplength=460, justify="left")
+        msg.grid(row=row + 1, column=1, sticky="w", pady=(2, 2))
+        msg.grid_remove()
+        self._msgs[key] = (msg, hint)
+        if hint:
+            focus_widget.bind("<FocusIn>", lambda e, k=key: self._show_hint(k, True), add="+")
+            focus_widget.bind("<FocusOut>", lambda e, k=key: self._show_hint(k, False), add="+")
+        return row + 2
+
+    def _show_hint(self, key, on):
+        msg, hint = self._msgs[key]
+        if key in self._errors:
+            return
+        if on and hint:
+            msg.configure(text=hint, style="FormHint.TLabel")
+            msg.grid()
+        else:
+            msg.grid_remove()
+
+    def _set_error(self, key, text):
+        msg, hint = self._msgs[key]
+        if text:
+            self._errors[key] = text
+            msg.configure(text=text, style="FormError.TLabel")
+            msg.grid()
+        else:
+            self._errors.pop(key, None)
+            msg.grid_remove()
+
+    def _check(self, key):
+        """Check one date/number/year field now. Returns True if it is fine."""
+        if key == "date":
+            value, dtype, label = self.date_var.get(), "date", "Document date"
+        else:
+            f = next((f for f in self._fields if f["id"] == key), None)
+            if f is None or key not in self._widgets:
+                return True
+            value, dtype, label = self._widgets[key]["get"](), f["data_type"], f["label"]
+        try:
+            validate_value(dtype, value)
+        except ValueError as e:
+            text = str(e).rstrip(".")
+            self._set_error(key, f"{label} {text}." if text.startswith("must") else f"{label}: {text}.")
+            return False
+        self._set_error(key, "")
+        return True
 
     # ------------------------------------------------------------ helpers
-    def _regrab(self):
-        try:
-            self.grab_set()
-        except tk.TclError:
-            pass
-
     def _field_options(self, field_id):
         for f in self._fields:
             if f["id"] == field_id:
                 return f["options"]
         return []
+
+    def is_dirty(self):
+        """True when the user has typed anything worth keeping (used before switching scans)."""
+        if self.name_var.get().strip() and self.name_var.get().strip() != self._auto_name:
+            return True
+        if self.date_var.get().strip() or self.tags.get_tags() or self.tags.entry.get().strip():
+            return True
+        return bool(self.notes.get("1.0", "end").strip())
 
     # ------------------------------------------------------------ files
     def _all_files(self):
@@ -166,6 +236,7 @@ class DocumentDialog(tk.Toplevel):
         self.file_list.delete(0, "end")
         for i, p in enumerate(files, start=1):
             self.file_list.insert("end", f"{i}. {p.name}")
+        self.file_list.configure(height=max(1, min(len(files), 4)))
         if files:
             idx = min(select, len(files) - 1)
             self.file_list.selection_set(idx)
@@ -265,11 +336,15 @@ class DocumentDialog(tk.Toplevel):
         self.type_id = type_id
         for w in self.fields_frame.winfo_children():
             w.destroy()
+        for key in [k for k in self._msgs if isinstance(k, int)]:
+            self._msgs.pop(key)
+            self._errors.pop(key, None)
         self._widgets = {}
         self._fields = []
         if type_id is None:
             self._type_name = ""
             self.type_entry.set("")
+            self.details_head.grid_remove()
             self.fields_frame.grid_remove()
             self._update_auto_name()
             return
@@ -277,38 +352,40 @@ class DocumentDialog(tk.Toplevel):
         self._type_name = t["name"]
         self.type_entry.set(t["name"])
         self._fields = t["fields"]
-        self.fields_frame.configure(text=f"{t['name']} details")
+        self.details_head.configure(text=f"{t['name'].upper()} DETAILS")
         if not self._fields:
-            ttk.Label(self.fields_frame, text="This type has no extra details.", foreground="#666").grid(
-                row=0, column=0, sticky="w")
+            ttk.Label(self.fields_frame, text="This type has no extra details.",
+                      style="SurfaceMuted.TLabel").grid(row=0, column=0, columnspan=2, sticky="w")
         for i, f in enumerate(self._fields):
             self._add_field_row(i, f)
+        self.details_head.grid()
         self.fields_frame.grid()
         self._update_auto_name()
 
     # ------------------------------------------------------------ type fields
     def _add_field_row(self, i, f):
         frame = self.fields_frame
-        ttk.Label(frame, text=f["label"] + (" *" if f["is_required"] else "")).grid(
-            row=i, column=0, sticky="nw", padx=(0, 8), pady=3)
+        row = i * 2
+        label = f["label"] + (" *" if f["is_required"] else "")
         dt = f["data_type"]
         if dt == "dropdown":
             ent = AutoSuggestEntry(
                 frame, lambda text, f=f: suggest_from_list(self._field_options(f["id"]), text, 12),
                 on_select=lambda t, f=f: self._commit_dropdown(f),
-                on_commit=lambda t, f=f: self._commit_dropdown(f), show_button=True, max_rows=10)
+                on_commit=lambda t, f=f: self._commit_dropdown(f), show_button=True, max_rows=10,
+                style="Surface.TFrame")
             ent.entry.bind("<FocusOut>", lambda e, f=f: self._commit_dropdown(f), add="+")
             ent.var.trace_add("write", lambda *a: self._update_auto_name())
-            ent.grid(row=i, column=1, sticky="ew", pady=3)
+            self._field(frame, row, label, ent, ent.entry, "Pick from the list, or type a new choice.", key=f["id"])
             self._widgets[f["id"]] = {"get": ent.get, "set": ent.set, "kind": "dropdown"}
         elif dt == "yesno":
             var = tk.StringVar()
-            ttk.Combobox(frame, textvariable=var, values=["", "Yes", "No"], state="readonly",
-                         width=10).grid(row=i, column=1, sticky="w", pady=3)
+            cb = ttk.Combobox(frame, textvariable=var, values=["", "Yes", "No"], state="readonly", width=10)
+            self._field(frame, row, label, cb, cb, "", key=f["id"], fill=False)
             self._widgets[f["id"]] = {"get": var.get, "set": var.set, "kind": "yesno"}
         elif dt == "longtext":
-            txt = tk.Text(frame, height=3, wrap="word", relief="solid", borderwidth=1)
-            txt.grid(row=i, column=1, sticky="ew", pady=3)
+            txt = _text_box(frame, 3)
+            self._field(frame, row, label, txt, txt, "", key=f["id"], sticky="nw")
 
             def put(value, txt=txt):
                 txt.delete("1.0", "end")
@@ -317,11 +394,12 @@ class DocumentDialog(tk.Toplevel):
                                       "set": put, "kind": "longtext"}
         else:
             var = tk.StringVar()
-            ttk.Entry(frame, textvariable=var).grid(row=i, column=1, sticky="ew", pady=3)
+            ent = ttk.Entry(frame, textvariable=var)
+            self._field(frame, row, label, ent, ent, HINTS.get(dt, ""), key=f["id"])
             var.trace_add("write", lambda *a: self._update_auto_name())
+            if dt in CHECKED:
+                ent.bind("<FocusOut>", lambda e, k=f["id"]: self._check(k), add="+")
             self._widgets[f["id"]] = {"get": var.get, "set": var.set, "kind": dt}
-            if dt in HINTS:
-                ttk.Label(frame, text=HINTS[dt], foreground="#666").grid(row=i, column=2, sticky="w", padx=8)
 
     def _commit_dropdown(self, f):
         if self._busy:
@@ -339,7 +417,7 @@ class DocumentDialog(tk.Toplevel):
                 return
         self._busy = True
         try:
-            if messagebox.askyesno("New choice", f"\u201c{text}\u201d is not in the list for {f['label']}.\n"
+            if messagebox.askyesno("New choice", f"“{text}” is not in the list for {f['label']}.\n"
                                    "Add it as a new choice?", parent=self):
                 opt = self.archive.add_field_option(f["id"], text)
                 f["options"].append(opt)
@@ -419,10 +497,18 @@ class DocumentDialog(tk.Toplevel):
         self._regrab()
         return ok
 
+    def _check_all(self):
+        """Check date/number/year fields; show each problem under its field. True if all are fine."""
+        keys = ["date"] + [f["id"] for f in self._fields if f["data_type"] in CHECKED]
+        bad = [k for k in keys if not self._check(k)]
+        return not bad
+
     def _save(self, another):
         if self._busy:
             return
         self._commit_type()
+        if not self._check_all():
+            return
         details = self._collect_details()
         name = norm(self.name_var.get())
         doc_date = self.date_var.get().strip() or None
@@ -441,7 +527,7 @@ class DocumentDialog(tk.Toplevel):
             if dups:
                 lines = []
                 for path, matches in dups.items():
-                    lines.append(f"\u2022 {Path(path).name}  is already filed as  \u201c{matches[0]['name']}\u201d"
+                    lines.append(f"• {Path(path).name}  is already filed as  “{matches[0]['name']}”"
                                  + (" (in the Recycle Bin)" if matches[0]["is_deleted"] else ""))
                 if not self._confirm("File already in the archive",
                                      "\n".join(lines) + "\n\nFile it again anyway?"):
@@ -454,7 +540,7 @@ class DocumentDialog(tk.Toplevel):
                     ref = self._ref_text(details)
                     if not self._confirm(
                             "Possible duplicate",
-                            f"\u201c{dup_docs[0]['name']}\u201d already has the same {self._type_name} "
+                            f"“{dup_docs[0]['name']}” already has the same {self._type_name} "
                             f"details ({ref}).\n\nSave this one anyway?"):
                         return
             if self.doc_id is None:
@@ -482,10 +568,82 @@ class DocumentDialog(tk.Toplevel):
             messagebox.showerror("Could not save", str(e), parent=self)
             self._regrab()
             return
-        self.result = {"doc_id": doc_id, "another": another,
-                       "prefill": self._make_prefill(details) if another and self.type_id else None}
+        self._finish({"doc_id": doc_id, "another": another,
+                      "prefill": self._make_prefill(details) if another and self.type_id else None})
+
+
+class DocumentDialog(tk.Toplevel, DocumentForm):
+    """Add a document (files given) or edit one (doc_id given). Check .result after it closes:
+    None if cancelled, else {"doc_id", "another", "prefill"}."""
+
+    def __init__(self, parent, archive, files=None, doc_id=None, prefill=None):
+        super().__init__(parent)
+        self._init_form(archive, files, doc_id)
+        self.title("Edit Document" if doc_id else "Add Document")
+        self.transient(parent.winfo_toplevel())
+        self.minsize(1040, 720)
+        self.configure(bg=theme.BG)
+        self._build_form(self)
+        if doc_id:
+            self._load_document()
+        elif prefill:
+            self._apply_prefill(prefill)
+        self._refresh_files()
+        self.protocol("WM_DELETE_WINDOW", self._cancel)
+        self.bind("<Escape>", lambda e: self._cancel())
+        _center(self, parent.winfo_toplevel())
+        self.wait_visibility()
+        self._regrab()
+        self.type_entry.focus_entry()
+
+    def _regrab(self):
+        try:
+            self.grab_set()
+        except tk.TclError:
+            pass
+
+    def _finish(self, result):
+        self.result = result
         self.destroy()
 
     def _cancel(self):
         self.result = None
         self.destroy()
+
+
+class DocumentPanel(ttk.Frame, DocumentForm):
+    """The form inside another window (Scanner inbox). Not modal. Buttons: Skip, Save, Save and next.
+    on_saved(result) runs after a save (result as in DocumentDialog); on_skip() when Skip is pressed."""
+
+    def __init__(self, parent, archive, files, prefill=None, on_saved=None, on_skip=None, has_next=True):
+        super().__init__(parent)
+        self._init_form(archive, files)
+        self.on_saved = on_saved
+        self.on_skip = on_skip
+        self._build_form(self, buttons=False)
+        ttk.Button(self.footer, text="Skip for now", command=self._skip).pack(side="left")
+        self.keep_var = tk.BooleanVar(value=bool(prefill))
+        self.save_btn = ttk.Button(self.footer, text="Save and next" if has_next else "Save",
+                                   style="Accent.TButton", command=lambda: self._save(self.keep_var.get()))
+        self.save_btn.pack(side="right")
+        if has_next:
+            ttk.Checkbutton(self.footer, text="Keep type and details for the next scan", variable=self.keep_var,
+                            style="Surface.TCheckbutton").pack(side="right", padx=(0, 14))
+        if prefill:
+            self._apply_prefill(prefill)
+        self._refresh_files()
+
+    def _regrab(self):
+        pass                                         # not modal: nothing to take back
+
+    def _finish(self, result):
+        self.result = result
+        if self.on_saved:
+            self.on_saved(result)
+
+    def _cancel(self):
+        self._skip()
+
+    def _skip(self):
+        if self.on_skip:
+            self.on_skip()

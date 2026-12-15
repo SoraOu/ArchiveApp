@@ -33,16 +33,16 @@ Generated from the task board (section 8). Do not edit by hand; run `python tool
 | x1 | Type setup export/import with preview | To do |
 | x2 | Data Privacy Act review, BitLocker, offsite backup | To do |
 | u1 | UI revamp: theme and main window | Done |
-| u2 | UI revamp: filing queue and Add/Edit dialog | To do |
+| u2 | UI revamp: filing queue and Add/Edit dialog | Done |
 | u3 | UI revamp: browser view matches desktop | To do |
 
-13 of 18 tasks done.
+14 of 18 tasks done.
 <!-- STATUS:END -->
 
 Phases 2 and 3 were verified on Windows by the user on 2026-11-10 (app start, open file, show in folder, PDF preview, DPI/layout, Recycle Bin, backup, Settings). Phase 4 (bulk import, Scanner inbox, OCR text search) is built and confirmed working on Windows.
 
 Test suites (all pass on the user's PC, 2026-11-10): `test_phase1.py` (18), `test_phase3.py` (13), `test_phase4.py` (6), `test_phase4b.py`, `test_phase4c.py` (10), `dev/gui_smoke_phase2.py`, `dev/gui_smoke_phase3.py`.
-**Still untested:** `restore.py`, filing a pending item from the Scanner inbox, OCR on multi-page or very large PDFs, OCR in a language other than English. The Index scans dialog and the OCR section of Settings were only run by the user: Tk is not available in the Linux test environment, so UI code is compile-checked there and confirmed on Windows.
+**Still untested:** `restore.py`, OCR on multi-page or very large PDFs, OCR in a language other than English. The Index scans dialog and the OCR section of Settings were only run by the user: Tk is not available in the Linux test environment, so UI code is compile-checked there and confirmed on Windows.
 First thing to do next chat: ask what to build next (4d thumbnails/export is low priority; 5 is the browser view).
 
 ## 3. Environment (user's machine)
@@ -106,6 +106,7 @@ Conventions that matter:
   ```
 - Autosuggest popups are `Listbox.place()`d on the toplevel (not separate windows) so they work inside modal dialogs.
 - **All styling lives in `ui/theme.py`** (colours, fonts, named ttk styles such as `Accent.TButton`, `Nav.TButton`, `Chip.TButton`, `Surface.TFrame`). Windows use style names, never hard-coded colours. `app.py` calls `theme.apply(root)`; `MainWindow` applies it itself if the caller did not (tests).
+- **The Add/Edit form is `DocumentForm` (a mixin in `ui/add_dialog.py`)**, used by `DocumentDialog` (modal window) and `DocumentPanel` (embedded in the Scanner inbox). Change form rules once, in the mixin; each host only supplies `_regrab()` and `_finish(result)`.
 - GUI smoke tests on Windows take screenshots with `PrintWindow` (app window only). Never use a full-screen grab: it captures whatever else is open.
 - Windows-hostile characters in names are sanitized in `storage.sanitize_filename`.
 - A background thread that writes to the database creates its own `Archive(data_dir)` and closes it at the end (see `ui/ocr_dialog.py`). It never shares the UI's connection.
@@ -145,7 +146,7 @@ Exactly one task should be `next`. Add new tasks as `todo` lines; never renumber
 - [todo] x1 | Type setup export/import with preview | services.py, ui/type_manager.py, ui/common.py | Share document types between offices; the import only adds, never overwrites.
 - [todo] x2 | Data Privacy Act review, BitLocker, offsite backup | | Non-code checklist for the office (RA 10173).
 - [done] u1 | UI revamp: theme and main window | ui/theme.py, ui/main_window.py, app.py, ui/preview.py | Done 2026-12-15. All test_*.py and both dev/ smoke tests pass on Windows. Not yet tried by the user on the office PC.
-- [todo] u2 | UI revamp: filing queue and Add/Edit dialog | ui/pending_window.py, ui/add_dialog.py, ui/theme.py | Scanner inbox as a queue (big preview left, form right, Save and next / Skip); group Add/Edit fields, show hints on focus, inline validation.
+- [done] u2 | UI revamp: filing queue and Add/Edit dialog | ui/pending_window.py, ui/add_dialog.py, ui/theme.py | Done 2026-12-15. Inbox is a queue (list left, preview + form right, Save and next with Keep type, Skip, discard guard, empty state). Form in sections, hints on focus, date/year/number checked inline, Today button. New dev/gui_smoke_inbox.py passes, plus all tests. Not yet tried by the user with the real scanner.
 - [todo] u3 | UI revamp: browser view matches desktop | webserver.py | Move the theme.py colours, type scale and chip style into the Flask template.
 
 Open since 2026-11-10 (the user postponed it): collect the remaining ~14 document types (format `Type: detail (data type), ...`) and ask what "Source" holds for Resolutions and Executive Orders. It does not block 4d, 5 or 6.

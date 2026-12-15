@@ -24,3 +24,4 @@ HANDOFF.md.bak
 release/
 *.bak*
 graphify-out/cache/
+selftest_result.txt

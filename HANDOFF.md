@@ -1,6 +1,6 @@
 # HANDOFF - Office Document Archive
 
-Read this first, then `graphify-out/GRAPH_REPORT.md` (code map), then work. Last updated: 2026-11-13. This file is kept current by `tools\handoff_tool.py` (see section 11): the task board in section 8 drives the chat bundles, and every milestone must be recorded here.
+Read this first, then `graphify-out/GRAPH_REPORT.md` (code map), then work. Last updated: 2026-12-15. This file is kept current by `tools\handoff_tool.py` (see section 11): the task board in section 8 drives the chat bundles, and every milestone must be recorded here.
 
 ## 1. What this is
 A desktop app (Python + Tkinter + SQLite) that works as a **finding aid** for an office's scanned documents:
@@ -29,14 +29,14 @@ Generated from the task board (section 8). Do not edit by hand; run `python tool
 | 4c | Phase 4c: OCR text search | Done |
 | 4d | Phase 4d: thumbnails and export | Done |
 | 5 | Phase 5: read-only browser view | Done |
-| 6 | Phase 6: roles, confidential filtering, final build | Next |
-| x1 | Type setup export/import with preview | To do |
+| 6 | Phase 6: roles, confidential filtering, final build | Done |
+| x1 | Type setup export/import with preview | Next |
 | x2 | Data Privacy Act review, BitLocker, offsite backup | To do |
 | u1 | UI revamp: theme and main window | Done |
 | u2 | UI revamp: filing queue and Add/Edit dialog | Done |
 | u3 | UI revamp: browser view matches desktop | Done |
 
-15 of 18 tasks done.
+16 of 18 tasks done.
 <!-- STATUS:END -->
 
 Phases 2 and 3 were verified on Windows by the user on 2026-11-10 (app start, open file, show in folder, PDF preview, DPI/layout, Recycle Bin, backup, Settings). Phase 4 (bulk import, Scanner inbox, OCR text search) is built and confirmed working on Windows.
@@ -74,6 +74,7 @@ First thing to do next chat: ask what to build next (4d thumbnails/export is low
 11. **Scope kept small on purpose** (see section 1). Resist adding workflow features.
 12. **OCR text search (4c).** Text from scans lives in its own table `file_ocr` (one row per file; status done/empty/failed; text stored casefolded), not in `documents.search_text`, so search text stays small and backups include it. `search()` matches each query word against `search_text` OR the OCR text, so Phase 6 confidential filtering (`include_confidential=False`) also hides OCR matches; never expose `file_ocr.text` any other way. PDF pages that already have a text layer (25+ characters) are read directly; only picture-only pages go to Tesseract. Scans are read on demand from Tools > Index scans (OCR), not automatically. Failed files are retried only when the user ticks the box. Default language `eng`; settings `tesseract_path` and `ocr_lang`. Existing scans are queued automatically after the v2 upgrade because they have no `file_ocr` row.
 13. **UI revamp (u1, 2026-12-15).** Custom theme on Tk's built-in `clam` (no new package) using the browser view's navy `#1f4e79`, chosen over sv-ttk so the desktop matches the agreed mockup exactly. Main window: sidebar navigation (All documents, Scanner inbox, Needs details, Recycle Bin, document types, tags), one accent button (Add document), removable filter chips, details pane with Open / Edit / More, a summary when nothing is selected, and the backup reminder as a dismissible banner instead of a startup pop-up. Mockup: https://claude.ai/artifact/1QrqQDNcc7xMQWiQw3oDRB
+14. **Builds never touch user data (6, 2026-12-15).** The built program keeps `data\` next to the .exe, so `build.py` builds into `build\stage` and then replaces only the program's own files in `release\OfficeArchive` (never `data`, `config.ini`, `backups`, or files it did not make), and refuses to run while OfficeArchive.exe is open. Why: the old build let PyInstaller delete the whole release folder; on 2026-12-15 it reached `release\OfficeArchive\data` and stopped only because the first scan was read-only. Nothing was lost (checked file by file). Recommend each office keeps `data_dir` outside the program folder via config.ini.
 
 ## 5. Architecture and conventions
 ```
@@ -143,8 +144,8 @@ Exactly one task should be `next`. Add new tasks as `todo` lines; never renumber
 - [done] 4c | Phase 4c: OCR text search | services.py, db.py, storage.py | Background OCR with Tesseract so text inside scans becomes searchable. Needs a schema migration. Tesseract is not installed yet.
 - [done] 4d | Phase 4d: thumbnails and export | services.py, ui/main_window.py | Thumbnails for faster browsing; export search results to CSV or Excel (low priority).
 - [done] 5 | Phase 5: read-only browser view | services.py, app.py, db.py | Flask + waitress in a background thread, 0.0.0.0, reusing services.py, one Archive per thread, write routes refused. Never exposed to the internet.
-- [next] 6 | Phase 6: roles, confidential filtering, final build | services.py, app.py, ui/main_window.py | View-only access if wanted, hide confidential documents from browser users, final build with python -m PyInstaller (prefer --onedir), auto-start, README update.
-- [todo] x1 | Type setup export/import with preview | services.py, ui/type_manager.py, ui/common.py | Share document types between offices; the import only adds, never overwrites.
+- [done] 6 | Phase 6: roles, confidential filtering, final build | services.py, app.py, ui/main_window.py | View-only access if wanted, hide confidential documents from browser users, final build with python -m PyInstaller (prefer --onedir), auto-start, README update.
+- [next] x1 | Type setup export/import with preview | services.py, ui/type_manager.py, ui/common.py | Share document types between offices; the import only adds, never overwrites.
 - [todo] x2 | Data Privacy Act review, BitLocker, offsite backup | | Non-code checklist for the office (RA 10173).
 - [done] u1 | UI revamp: theme and main window | ui/theme.py, ui/main_window.py, app.py, ui/preview.py | Done 2026-12-15. All test_*.py and both dev/ smoke tests pass on Windows. Not yet tried by the user on the office PC.
 - [done] u2 | UI revamp: filing queue and Add/Edit dialog | ui/pending_window.py, ui/add_dialog.py, ui/theme.py | Done 2026-12-15. Inbox is a queue (list left, preview + form right, Save and next with Keep type, Skip, discard guard, empty state). Form in sections, hints on focus, date/year/number checked inline, Today button. New dev/gui_smoke_inbox.py passes, plus all tests. Not yet tried by the user with the real scanner.
@@ -205,3 +206,4 @@ Newest last. Written by `tools\handoff_tool.py --milestone`.
 14. **Browser view (5).** `webserver.py` (Flask + waitress, background thread, 0.0.0.0, default port 8080) is read-only: only GET/HEAD, `Archive(read_only=True)` sets `PRAGMA query_only`, one Archive per server thread. Every page goes through `Archive.public_*`, which never return confidential or deleted documents (search, tags, types, document, files, thumbnails); a hidden document answers like a missing one. Only PDFs and common images open inline, everything else downloads. Settings `web_enabled` and `web_port`, set in Tools > Browser view; turning it off or changing the port needs an app restart. There is no login: anyone on the network can read non-confidential documents. Phase 6: roles, and add flask/waitress to the PyInstaller build.
 - 2026-11-13: 5 done - Phase 5: read-only browser view. Read-only browser view built (webserver.py, Archive public_* methods, read_only connection, Tools > Browser view). test_phase5.py passes on Windows. Confirmed on Windows: <what you checked in the browser>. Not tested: PDF inline view on phones, access through the Windows firewall from other PCs, long-running use. Tests: test_phase1.py PASS; test_phase3.py PASS; test_phase4.py PASS; test_phase4b.py PASS; test_phase4c.py PASS; test_phase4d.py PASS; test_phase5.py PASS.
 - 2026-11-13: 5 done - Phase 5: read-only browser view. Read-only browser view built (webserver.py, Archive public_* methods, read_only connection, Tools > Browser view). test_phase5.py passes on Windows. Confirmed on Windows: <what you checked in the browser>. Not tested: PDF inline view on phones, access through the Windows firewall from other PCs, long-running use. Tests: test_phase1.py PASS; test_phase3.py PASS; test_phase4.py PASS; test_phase4b.py PASS; test_phase4c.py PASS; test_phase4d.py PASS; test_phase5.py PASS.
+- 2026-12-15: 6 done - Phase 6: roles, confidential filtering, final build. Phase 6 finished. Confidential documents were already hidden from the browser (Phase 5) and auto-start existed. build.py now builds into build\stage and replaces only program files, never data\ or config.ini (new test in test_phase6.py). Self-test also checks the themed main window, the document page and the large preview. Built release\OfficeArchive passes its self-test on Windows. README rewritten for every feature. Not tested: browser view from another office PC, the release build on a second PC, a separate view-only role on the desktop (not built: browser users are already view-only). Tests: test_phase1.py PASS; test_phase3.py PASS; test_phase4.py PASS; test_phase4b.py PASS; test_phase4c.py PASS; test_phase4d.py PASS; test_phase5.py PASS; test_phase6.py PASS.

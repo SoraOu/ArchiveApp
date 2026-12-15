@@ -66,11 +66,37 @@ def check_browser_view(workdir):
     mgr = webserver.WebServer()
     mgr.start(Path(workdir) / "data", port, host="127.0.0.1")
     try:
-        body = urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10).read().decode()
-        assert "Self test picture" in body, "page did not list the test document"
+        base = f"http://127.0.0.1:{port}"
+        body = urllib.request.urlopen(base + "/", timeout=10).read().decode()
+        assert "Self test picture" in body and "Read-only view" in body, "page did not list the test document"
+        doc = urllib.request.urlopen(base + "/doc/1", timeout=10).read().decode()
+        assert "Self test picture" in doc and "Download" in doc, "document page"
+        png = urllib.request.urlopen(base + "/thumb/1?size=l", timeout=10).read()
+        assert png[:8] == b"\x89PNG\r\n\x1a\n" and len(png) > 200, "large preview"
     finally:
         mgr.stop()
-    return "server started, page served, stopped"
+    return "server started, search page, document page and preview served, stopped"
+
+
+def check_screens(workdir):
+    """Builds the themed main window on the test archive, then closes it (never shown for long)."""
+    import tkinter
+    import services
+    from ui import theme
+    from ui.main_window import MainWindow
+    root = tkinter.Tk()
+    root.withdraw()
+    arc = services.Archive(Path(workdir) / "data")
+    try:
+        theme.apply(root)
+        mw = MainWindow(root, arc)
+        root.update_idletasks()
+        n = len(mw.tree.get_children())
+        assert n == 2, f"main window lists {n} documents, expected 2"
+    finally:
+        root.destroy()
+        arc.close()
+    return "theme and main window built"
 
 
 def check_data_folder():
@@ -112,6 +138,7 @@ def run_checks(extra_checks=()):
         check("window toolkit", check_tk)
         check("archive", lambda: check_archive(tmp))
         check("browser view", lambda: check_browser_view(tmp))
+        check("screens", lambda: check_screens(tmp))
         check("data folder", check_data_folder)
         check("profile.json", check_profile, optional=True)
         check("Tesseract", check_tesseract, optional=True)
